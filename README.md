@@ -352,6 +352,28 @@ SMTP_PASS=your_smtp_password
 MAIL_FROM="Alumni Network <no-reply@alumni.example.com>"
 ```
 
+### Local AI Assistant (Ollama)
+
+The home page includes a Turkish alumni assistant backed by a local Ollama model. It does not need a paid API key. Only signed-in members can send chat messages. The Node.js app must be able to reach Ollama from the same host or network.
+
+1. Install [Ollama](https://ollama.com/download) on the machine running the app.
+2. Download and start the suggested model:
+
+```bash
+ollama run qwen2.5:1.5b
+```
+
+3. Set these values in `.env` (they are also in `.env.example`):
+
+```env
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:1.5b
+```
+
+4. Start or restart the Alumni Network app, sign in, and open **Mezun Asistanı** on the home page.
+
+The `qwen2.5:1.5b` model download is about 986 MB. To use another Ollama model, pull it first and set its exact name in `OLLAMA_MODEL`. The chat API is `POST /api/ai/chat`; it accepts a `messages` array with `user` and `assistant` roles. Ollama must be running whenever the assistant is used.
+
 ---
 
 ### 3. Running with Docker (Recommended)

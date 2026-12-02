@@ -38,6 +38,8 @@ const authRoutes = require('./src/routes/auth');
 app.use('/', authRoutes);
 const adminRoutes = require('./src/routes/admin');
 app.use('/admin', adminRoutes);
+const aiRoutes = require('./src/routes/ai');
+app.use('/api/ai', aiRoutes);
 
 // Root route: serves interactive landing page for Alumni Network
 app.get('/', (req, res) => {

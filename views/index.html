@@ -482,7 +482,9 @@
       font-size: 0.9rem;
     }
   </style>
-  <link rel="stylesheet" href="/styles/alumni.css">\n</head>
+  <link rel="stylesheet" href="/styles/alumni.css">
+  <link rel="stylesheet" href="/styles/ai-chat.css">
+</head>
 <body class="home-page">
 
   <!-- Navigation -->
@@ -748,6 +750,27 @@
     </div>
 
   </main>
+
+  <section class="ai-chat" aria-label="Alumni yapay zeka asistanı">
+    <button class="ai-chat-toggle" id="aiChatToggle" type="button" aria-expanded="false" aria-controls="aiChatPanel">
+      <span aria-hidden="true">✦</span> Mezun Asistanı
+    </button>
+    <div class="ai-chat-panel" id="aiChatPanel" hidden>
+      <div class="ai-chat-header">
+        <div><strong>Alumni Asistanı</strong><span id="aiChatStatus">Yerel yapay zeka</span></div>
+        <button class="ai-chat-close" id="aiChatClose" type="button" aria-label="Sohbeti kapat">×</button>
+      </div>
+      <div class="ai-chat-messages" id="aiChatMessages" aria-live="polite" aria-label="Sohbet mesajları">
+        <p class="ai-chat-message ai-chat-assistant">Merhaba! Kariyer, mentorluk ve mezunlar ağı hakkında nasıl yardımcı olabilirim?</p>
+      </div>
+      <form class="ai-chat-form" id="aiChatForm">
+        <label class="sr-only" for="aiChatInput">Mesajınız</label>
+        <textarea id="aiChatInput" rows="2" maxlength="2000" placeholder="Bir şey sorun..." required></textarea>
+        <button id="aiChatSend" type="submit" aria-label="Mesajı gönder">Gönder</button>
+      </form>
+      <p class="ai-chat-note"><a href="/login">Giriş yap</a> · Yanıtlar bu sunucudaki yerel modelden gelir.</p>
+    </div>
+  </section>
 
   <footer>
     <p>🎓 Alumni Network &bull; MIT License &bull; Backend API Running on Node.js & Express</p>
@@ -1025,6 +1048,72 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadSavedUsers();
     });
+  </script>
+  <script>
+    (() => {
+      const toggle = document.getElementById('aiChatToggle');
+      const panel = document.getElementById('aiChatPanel');
+      const close = document.getElementById('aiChatClose');
+      const form = document.getElementById('aiChatForm');
+      const input = document.getElementById('aiChatInput');
+      const send = document.getElementById('aiChatSend');
+      const messagesNode = document.getElementById('aiChatMessages');
+      const status = document.getElementById('aiChatStatus');
+      const history = [];
+
+      function setOpen(open) {
+        panel.hidden = !open;
+        toggle.setAttribute('aria-expanded', String(open));
+        if (open) input.focus();
+      }
+
+      function addMessage(content, role) {
+        const message = document.createElement('p');
+        message.className = `ai-chat-message ai-chat-${role}`;
+        message.textContent = content;
+        messagesNode.appendChild(message);
+        messagesNode.scrollTop = messagesNode.scrollHeight;
+        return message;
+      }
+
+      toggle.addEventListener('click', () => setOpen(panel.hidden));
+      close.addEventListener('click', () => setOpen(false));
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const content = input.value.trim();
+        if (!content || send.disabled) return;
+
+        history.push({ role: 'user', content });
+        addMessage(content, 'user');
+        input.value = '';
+        send.disabled = true;
+        status.textContent = 'Yanıt hazırlanıyor…';
+        const pending = addMessage('Düşünüyor…', 'assistant');
+
+        try {
+          const response = await fetch('/api/ai/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ messages: history.slice(-12) })
+          });
+          const result = await response.json();
+          if (response.status === 401) throw new Error('Sohbeti kullanmak için önce giriş yapın.');
+          if (!response.ok) throw new Error(result.message || 'Yanıt alınamadı.');
+          pending.textContent = result.reply;
+          history.push({ role: 'assistant', content: result.reply });
+          status.textContent = `Yerel model: ${result.model}`;
+        } catch (error) {
+          pending.textContent = error.message;
+          pending.classList.add('ai-chat-error');
+          status.textContent = 'Bağlantı kurulamadı';
+          history.pop();
+        } finally {
+          send.disabled = false;
+          input.focus();
+          messagesNode.scrollTop = messagesNode.scrollHeight;
+        }
+      });
+    })();
   </script>
 </body>
 </html>
