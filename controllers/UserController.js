@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const User = require('../models/User');
+const mailService = require('../src/out-services/mailService');
 
 /**
  * Helper to safely escape HTML special characters
@@ -193,7 +194,7 @@ class UserController {
     try {
       const { name, email, password, role, graduationYear, department, company, title, skills, bio } = req.body;
 
-      await User.create({
+      const createdUser = await User.create({
         name,
         email,
         password,
@@ -205,6 +206,20 @@ class UserController {
         skills: typeof skills === 'string' ? skills.split(',').map(s => s.trim()).filter(Boolean) : skills,
         bio: bio || ''
       });
+
+      try {
+        await mailService.sendWelcomeMail({
+          to: createdUser.email,
+          email: createdUser.email,
+          name: createdUser.name,
+          role: createdUser.role,
+          department: createdUser.department,
+          graduationYear: createdUser.graduationYear,
+          source: 'MVC Kullanıcı Formu (POST /users)'
+        });
+      } catch (mailErr) {
+        console.warn('UserController welcome email failed:', mailErr.message);
+      }
 
       return res.redirect('/users');
     } catch (error) {

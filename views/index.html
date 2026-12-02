@@ -794,7 +794,7 @@
       try {
         const res = await fetch('/api/users');
         const data = await res.json();
-        const users = data.users || [];
+        const users = data.users || data.data || [];
 
         if (users.length === 0) {
           usersList.innerHTML = '<p style="color: var(--text-muted); font-size: 0.95rem; grid-column: 1 / -1;">Henüz kayıtlı kullanıcı bulunmuyor. Yukarıdaki formdan ekleyebilirsiniz.</p>';
@@ -821,10 +821,10 @@
               <div class="user-pill-email">${displayEmail}</div>
               ${(displayDept || displayYear) ? `<div class="user-pill-meta">${displayDept} ${displayYear ? `'${displayYear}` : ''}</div>` : ''}
               <div style="margin-top: 0.5rem; display: flex; gap: 0.4rem; flex-wrap: wrap;">
-                <button onclick="fillPatchForm(${user.id})" style="background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: background 0.2s;">
+                <button onclick="fillPatchForm('${String(user.id).replace(/'/g, "\\'")}')" style="background: #fffbeb; border: 1px solid #fde68a; color: #b45309; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: background 0.2s;">
                   ✏️ Güncelle (ID: ${user.id})
                 </button>
-                <button onclick="handleDeleteUser(${user.id})" style="background: #fee2e2; border: 1px solid #fecaca; color: #dc2626; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: background 0.2s;">
+                <button onclick="handleDeleteUser('${String(user.id).replace(/'/g, "\\'")}')" style="background: #fee2e2; border: 1px solid #fecaca; color: #dc2626; border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font-size: 0.8rem; font-weight: 700; transition: background 0.2s;">
                   🗑️ Sil (DELETE)
                 </button>
               </div>
@@ -986,8 +986,12 @@
         const result = await response.json();
 
         if (response.ok) {
+          const savedUser = result.user || result.data || {};
+          const mailNote = result.mail && result.mail.sent
+            ? ' · Hoş geldin maili Mailtrap.io kutusuna gönderildi'
+            : '';
           feedback.style.color = '#059669';
-          feedback.innerText = `✅ Başarılı! Kullanıcı kaydedildi (ID: #${result.user.id})`;
+          feedback.innerText = `✅ Başarılı! Kullanıcı kaydedildi (ID: #${savedUser.id})${mailNote}`;
           
           document.getElementById('userName').value = '';
           document.getElementById('userEmail').value = '';

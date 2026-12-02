@@ -1,2 +1,325 @@
 <!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin Paneli | Alumni Network</title><link rel="stylesheet" href="/styles/alumni.css"><style>.admin-wrap{max-width:1100px;margin:3rem auto;padding:0 1rem}.admin-card{background:#fff;border:1px solid #e5eaf2;border-radius:20px;padding:2rem;box-shadow:0 14px 38px rgba(23,43,77,.08)}.admin-card h1{color:#172b4d}.admin-table{width:100%;border-collapse:collapse;margin-top:1.5rem}.admin-table th,.admin-table td{text-align:left;padding:.8rem;border-bottom:1px solid #e5eaf2}.role-form{display:flex;gap:.5rem;flex-wrap:wrap}.role-form select{padding:.6rem;border:1px solid #d9e1ee;border-radius:8px}.admin-table button{padding:.6rem .8rem}@media(max-width:700px){.admin-table{display:block;overflow-x:auto;white-space:nowrap}}</style></head><body><main class="admin-wrap"><section class="admin-card"><h1>Yönetim paneli</h1><p>{{USER_COUNT}} kayıtlı hesap · Rol atamalarını buradan yönetebilirsin.</p><table class="admin-table"><thead><tr><th>Ad Soyad</th><th>E-posta</th><th>Mevcut rol</th><th>Rol yönetimi</th></tr></thead><tbody><!-- ADMIN_USER_ROWS --></tbody></table></section></main><script src="/assets/auth-nav.js" defer></script></body></html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin Paneli | Alumni Network</title>
+  <link rel="stylesheet" href="/styles/alumni.css">
+  <style>
+    .admin-wrap { max-width: 1100px; margin: 3rem auto; padding: 0 1rem; display: grid; gap: 2rem; }
+    .admin-card { background: #fff; border: 1px solid #e5eaf2; border-radius: 20px; padding: 2rem; box-shadow: 0 14px 38px rgba(23,43,77,.08); }
+    .admin-card h1, .admin-card h2 { color: #172b4d; margin-top: 0; }
+    .admin-table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+    .admin-table th, .admin-table td { text-align: left; padding: .8rem; border-bottom: 1px solid #e5eaf2; }
+    .role-form { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .role-form select { padding: .6rem; border: 1px solid #d9e1ee; border-radius: 8px; }
+    .admin-table button { padding: .6rem .8rem; }
+    .mail-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .mail-badge { display: inline-block; padding: .35rem .8rem; border-radius: 999px; font-size: .85rem; font-weight: 700; }
+    .mail-badge-ok { background: #dcfce7; color: #166534; }
+    .mail-badge-warn { background: #fef3c7; color: #92400e; }
+    .mail-meta { background: #f8fafc; border: 1px solid #e5eaf2; border-radius: 12px; padding: .9rem 1.1rem; font-size: .92rem; color: #475569; margin-bottom: 1.25rem; }
+    .mail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+    .mail-field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: 1rem; }
+    .mail-field label { font-weight: 600; color: #1e293b; font-size: .92rem; }
+    .mail-field input, .mail-field select, .mail-field textarea {
+      width: 100%; padding: .75rem .9rem; border: 1px solid #d9e1ee; border-radius: 10px; font: inherit; box-sizing: border-box;
+    }
+    .mail-details { margin: .5rem 0 1.25rem; padding: .9rem 1rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; }
+    .mail-details summary { cursor: pointer; font-weight: 600; color: #334155; }
+    .mail-details-body { margin-top: 1rem; }
+    .mail-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; border: none; border-radius: 10px; padding: .75rem 1.2rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: .75rem 1.2rem; font-weight: 600; cursor: pointer; }
+    .mail-result { margin-top: 1.25rem; padding: 1rem; border-radius: 12px; display: none; white-space: pre-wrap; font-size: .92rem; }
+    .mail-result.success { display: block; background: #ecfdf5; border: 1px solid #86efac; color: #14532d; }
+    .mail-result.error { display: block; background: #fef2f2; border: 1px solid #fca5a5; color: #7f1d1d; }
+    @media (max-width: 700px) { .admin-table { display: block; overflow-x: auto; white-space: nowrap; } }
+  </style>
+</head>
+<body>
+  <main class="admin-wrap">
+    <section class="admin-card">
+      <h1>Yönetim paneli</h1>
+      <p>{{USER_COUNT}} kayıtlı hesap · Rol atamalarını buradan yönetebilirsin.</p>
+      <table class="admin-table">
+        <thead>
+          <tr><th>Ad Soyad</th><th>E-posta</th><th>Mevcut rol</th><th>Rol yönetimi</th></tr>
+        </thead>
+        <tbody><!-- ADMIN_USER_ROWS --></tbody>
+      </table>
+    </section>
+
+    <section class="admin-card" id="mailtrap-test-panel">
+      <div class="mail-header">
+        <div>
+          <h2>Mailtrap.io Out-Service &amp; Mail Testi</h2>
+          <p style="margin:0;color:#64748b;"><code>src/out-services/mailService.js</code> üzerinden Mailtrap SMTP veya API test e-postası gönderin.</p>
+        </div>
+        {{MAILTRAP_STATUS_BADGE}}
+      </div>
+
+      <div class="mail-meta" id="mailtrap-status-details">{{MAILTRAP_STATUS_DETAILS}}</div>
+
+      <form id="mailtrap-test-form">
+        <div class="mail-grid">
+          <div class="mail-field">
+            <label for="mail-to">Alıcı E-posta</label>
+            <input id="mail-to" name="to" type="email" value="{{ADMIN_EMAIL}}" placeholder="test@example.com" required>
+          </div>
+          <div class="mail-field">
+            <label for="mail-template">Şablon Türü</label>
+            <select id="mail-template" name="templateType">
+              <option value="custom">Özel Test Mesajı</option>
+              <option value="welcome">Hoş Geldin Şablonu</option>
+              <option value="announcement">Duyuru Bildirim Şablonu</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mail-field">
+          <label for="mail-subject">Konu</label>
+          <input id="mail-subject" name="subject" type="text" value="Alumni Network — Mailtrap.io Test E-postası" required>
+        </div>
+
+        <div class="mail-field">
+          <label for="mail-message">Mesaj İçeriği</label>
+          <textarea id="mail-message" name="message" rows="3">Merhaba! Bu e-posta Alumni Network Admin Portal üzerinden Mailtrap.io Out-Service entegrasyonunu doğrulamak için gönderilmiştir.</textarea>
+        </div>
+
+        <details class="mail-details">
+          <summary>Geçici Mailtrap Kimlik Bilgileri (Opsiyonel — .env doluysa boş bırakın)</summary>
+          <div class="mail-details-body mail-grid">
+            <div class="mail-field">
+              <label for="mail-mode">Taşıma Modu</label>
+              <select id="mail-mode" name="mode">
+                <option value="">Otomatik (.env)</option>
+                <option value="mailtrap">Mailtrap SMTP</option>
+                <option value="mailtrap-api">Mailtrap HTTP API</option>
+              </select>
+            </div>
+            <div class="mail-field">
+              <label for="mail-host">SMTP Host</label>
+              <input id="mail-host" name="host" type="text" placeholder="sandbox.smtp.mailtrap.io">
+            </div>
+            <div class="mail-field">
+              <label for="mail-port">SMTP Port</label>
+              <input id="mail-port" name="port" type="number" placeholder="2525">
+            </div>
+            <div class="mail-field">
+              <label for="mail-user">SMTP Username</label>
+              <input id="mail-user" name="user" type="text" autocomplete="off" placeholder="Mailtrap SMTP user">
+            </div>
+            <div class="mail-field">
+              <label for="mail-pass">SMTP Password</label>
+              <input id="mail-pass" name="pass" type="password" autocomplete="off" placeholder="Mailtrap SMTP password">
+            </div>
+            <div class="mail-field">
+              <label for="mail-from">Gönderen (MAIL_FROM)</label>
+              <input id="mail-from" name="from" type="text" placeholder="Alumni Network <no-reply@alumni.local>">
+            </div>
+            <div class="mail-field">
+              <label for="mail-api-token">Mailtrap API Token (API modu için)</label>
+              <input id="mail-api-token" name="apiToken" type="password" autocomplete="off" placeholder="Mailtrap Bearer Token">
+            </div>
+            <div class="mail-field">
+              <label for="mail-inbox-id">Mailtrap Sandbox Inbox ID (API Sandbox için)</label>
+              <input id="mail-inbox-id" name="inboxId" type="text" placeholder="Örn: 1234567">
+            </div>
+          </div>
+        </details>
+
+        <div class="mail-actions">
+          <button type="button" id="verify-mail-btn" class="btn-secondary">Bağlantıyı Doğrula (Verify)</button>
+          <button type="submit" id="send-mail-btn" class="btn-primary">Mailtrap Test Maili Gönder</button>
+        </div>
+      </form>
+
+      <div id="mailtrap-result" class="mail-result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="admin-card" id="mailtrap-inbox-panel">
+      <div class="mail-header">
+        <div>
+          <h2>Mailtrap.io Gelen Kutusu (Kayıt &amp; Test Mailleri)</h2>
+          <p style="margin:0;color:#64748b;">Siteye kayıt olunurken girilen e-posta adreslerine giden mailleri doğrudan Mailtrap.io Sandbox kutunuzdan görüntüleyin.</p>
+        </div>
+        <div class="mail-actions">
+          <a id="mailtrap-external-link" href="https://mailtrap.io" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="text-decoration:none;">Mailtrap.io'da Aç ↗</a>
+          <button type="button" id="refresh-inbox-btn" class="btn-primary">Kutuyu Yenile</button>
+        </div>
+      </div>
+
+      <div id="inbox-status" class="mail-meta">Mailtrap mesajları yükleniyor...</div>
+
+      <table class="admin-table" id="mailtrap-messages-table">
+        <thead>
+          <tr>
+            <th>Alıcı E-posta (Kayıt / Test)</th>
+            <th>Konu</th>
+            <th>Gönderen</th>
+            <th>Tarih</th>
+            <th>İşlem</th>
+          </tr>
+        </thead>
+        <tbody id="mailtrap-messages-body">
+          <tr><td colspan="5">Yükleniyor...</td></tr>
+        </tbody>
+      </table>
+
+      <div id="mail-preview-box" style="display:none;margin-top:1.5rem;border:1px solid #cbd5e1;border-radius:14px;overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:.85rem 1rem;background:#f8fafc;border-bottom:1px solid #e5eaf2;">
+          <div>
+            <strong id="preview-subject">-</strong>
+            <div id="preview-meta" style="font-size:.85rem;color:#64748b;"></div>
+          </div>
+          <button type="button" id="close-preview-btn" class="btn-secondary" style="padding:.4rem .8rem;">Kapat</button>
+        </div>
+        <iframe id="preview-iframe" title="Mailtrap E-posta Önizleme" sandbox="" style="width:100%;min-height:340px;border:0;background:#fff;"></iframe>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/auth-nav.js" defer></script>
+  <script>
+    (function () {
+      const form = document.getElementById('mailtrap-test-form');
+      const verifyBtn = document.getElementById('verify-mail-btn');
+      const sendBtn = document.getElementById('send-mail-btn');
+      const resultBox = document.getElementById('mailtrap-result');
+      const refreshInboxBtn = document.getElementById('refresh-inbox-btn');
+      const inboxStatus = document.getElementById('inbox-status');
+      const messagesBody = document.getElementById('mailtrap-messages-body');
+      const externalLink = document.getElementById('mailtrap-external-link');
+      const previewBox = document.getElementById('mail-preview-box');
+      const previewSubject = document.getElementById('preview-subject');
+      const previewMeta = document.getElementById('preview-meta');
+      const previewIframe = document.getElementById('preview-iframe');
+      const closePreviewBtn = document.getElementById('close-preview-btn');
+
+      function esc(str) {
+        return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      function collectPayload() {
+        const fd = new FormData(form);
+        const payload = {};
+        for (const [k, v] of fd.entries()) {
+          if (String(v).trim() !== '') payload[k] = v;
+        }
+        return payload;
+      }
+
+      function showResult(ok, title, details) {
+        resultBox.className = 'mail-result ' + (ok ? 'success' : 'error');
+        resultBox.textContent = title + (details ? '\n' + details : '');
+      }
+
+      async function loadInboxMessages() {
+        refreshInboxBtn.disabled = true;
+        refreshInboxBtn.textContent = 'Yükleniyor...';
+        try {
+          const res = await fetch('/admin/mail/messages', { credentials: 'same-origin' });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            inboxStatus.textContent = 'Mailtrap kutusu yüklenemedi: ' + (data.message || 'Bilinmeyen hata');
+            messagesBody.innerHTML = '<tr><td colspan="5">Mesajlar alınamadı.</td></tr>';
+            return;
+          }
+          if (data.inboxUrl) externalLink.href = data.inboxUrl;
+          const msgs = data.messages || [];
+          inboxStatus.textContent = 'Mailtrap Sandbox Inbox #' + data.inboxId + ' · Toplam ' + msgs.length + ' mesaj gösteriliyor.';
+          if (msgs.length === 0) {
+            messagesBody.innerHTML = '<tr><td colspan="5">Henüz Mailtrap gelen kutusunda mesaj yok. Kayıt formundan yeni hesap oluşturarak veya yukarıdan test maili göndererek deneyebilirsiniz.</td></tr>';
+            return;
+          }
+          messagesBody.innerHTML = msgs.map(function (m) {
+            const dateStr = m.sentAt ? new Date(m.sentAt).toLocaleString('tr-TR') : '-';
+            return '<tr>' +
+              '<td><strong>' + esc(m.toEmail) + '</strong></td>' +
+              '<td>' + esc(m.subject) + '</td>' +
+              '<td>' + esc(m.fromEmail) + '</td>' +
+              '<td>' + esc(dateStr) + '</td>' +
+              '<td><button type="button" class="btn-secondary preview-msg-btn" data-id="' + esc(m.id) + '" style="padding:.4rem .8rem;">Önizle</button></td>' +
+            '</tr>';
+          }).join('');
+        } catch (err) {
+          inboxStatus.textContent = 'Ağ hatası: ' + err.message;
+        } finally {
+          refreshInboxBtn.disabled = false;
+          refreshInboxBtn.textContent = 'Kutuyu Yenile';
+        }
+      }
+
+      async function openPreview(messageId) {
+        try {
+          const res = await fetch('/admin/mail/messages/' + encodeURIComponent(messageId), { credentials: 'same-origin' });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            alert('Mesaj önizlemesi alınamadı: ' + (data.message || 'Hata'));
+            return;
+          }
+          const msg = data.message;
+          previewSubject.textContent = msg.subject || '(Konu yok)';
+          previewMeta.textContent = 'Kime: ' + (msg.toEmail || '-') + ' · Kimden: ' + (msg.fromEmail || '-') + ' · ' + (msg.sentAt ? new Date(msg.sentAt).toLocaleString('tr-TR') : '');
+          previewIframe.srcdoc = msg.html || ('<pre style="padding:16px;font-family:sans-serif;">' + esc(msg.text || '') + '</pre>');
+          previewBox.style.display = 'block';
+          previewBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (err) {
+          alert('Mesaj önizlenemedi: ' + err.message);
+        }
+      }
+
+      messagesBody.addEventListener('click', function (e) {
+        const btn = e.target.closest('.preview-msg-btn');
+        if (btn) openPreview(btn.getAttribute('data-id'));
+      });
+
+      closePreviewBtn.addEventListener('click', function () {
+        previewBox.style.display = 'none';
+        previewIframe.srcdoc = '';
+      });
+
+      refreshInboxBtn.addEventListener('click', loadInboxMessages);
+
+      async function postJson(url, btn, loadingLabel, originalLabel, refreshAfter) {
+        btn.disabled = true;
+        btn.textContent = loadingLabel;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(collectPayload())
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) {
+            showResult(false, 'Hata:', data.message || 'İstek başarısız oldu.');
+            return;
+          }
+          showResult(true, 'Başarılı!', JSON.stringify(data.result, null, 2));
+          if (refreshAfter) setTimeout(loadInboxMessages, 600);
+        } catch (err) {
+          showResult(false, 'Ağ / Sunucu Hatası:', err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        }
+      }
+
+      verifyBtn.addEventListener('click', function () {
+        postJson('/admin/mail/verify', verifyBtn, 'Doğrulanıyor...', 'Bağlantıyı Doğrula (Verify)', false);
+      });
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        postJson('/admin/mail/test', sendBtn, 'Gönderiliyor...', 'Mailtrap Test Maili Gönder', true);
+      });
+
+      loadInboxMessages();
+    })();
+  </script>
+</body>
+</html>

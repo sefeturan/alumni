@@ -74,9 +74,14 @@ async function authenticate(req, res, next) {
   }
 }
 
+function wantsJson(req) {
+  return (req.originalUrl || req.path || '').startsWith('/api/')
+    || req.accepts(['html', 'json']) === 'json';
+}
+
 function requireAuth(req, res, next) {
   if (req.user) return next();
-  if (req.path.startsWith('/api/') || req.accepts('json')) {
+  if (wantsJson(req)) {
     return res.status(401).json({ success: false, message: 'Authentication required.' });
   }
   return res.redirect('/login');
@@ -86,7 +91,7 @@ function requireRole(role) {
   return (req, res, next) => {
     if (!req.user) return requireAuth(req, res, next);
     if (req.user.role !== role) {
-      if (req.path.startsWith('/api/') || req.accepts('json')) {
+      if (wantsJson(req)) {
         return res.status(403).json({ success: false, message: 'Insufficient permissions.' });
       }
       return res.status(403).send('Bu sayfaya erişim yetkiniz yok.');

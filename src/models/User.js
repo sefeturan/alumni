@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const db = require('../config/db');
+const db = require('../../config/db');
 const { hashPassword, isPasswordHash } = require('../services/password');
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '../../data');

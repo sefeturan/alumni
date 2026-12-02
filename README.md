@@ -23,6 +23,8 @@ Backend RESTful API and communication service for the **Alumni Networking Platfo
 - [Tech Stack](#tech-stack)
 - [MVC Architecture & Project Structure](#mvc-architecture--project-structure)
   - [MVC Architecture Overview](#mvc-architecture-overview)
+  - [Architectural Layers](#architectural-layers)
+  - [Out Services Layer (Mailing)](#out-services-layer-mailing)
   - [Request Lifecycle (Flow Diagram)](#request-lifecycle-flow-diagram)
   - [Directory, Folder & File Structure](#directory-folder--file-structure)
   - [Detailed Component Breakdown](#detailed-component-breakdown)
@@ -36,6 +38,7 @@ Backend RESTful API and communication service for the **Alumni Networking Platfo
 - [API Overview](#api-overview)
 - [📘 Swagger API Documentation](#-swagger-api-documentation)
 - [🛡 Middlewares & Guardian Architecture](#-middlewares--guardian-architecture)
+- [📧 Out Services & Mailing Architecture](#-out-services--mailing-architecture)
 - [💼 Domain-Driven Design (DDD) & JobPosting](#-domain-driven-design-ddd--jobposting)
 - [📮 Postman & Invalid Request Testing](#-postman--invalid-request-testing)
 - [Contributing](#contributing)
@@ -68,29 +71,70 @@ The **Alumni Networking Platform** is designed to bridge the gap between graduat
 - **Runtime Environment**: [Node.js](https://nodejs.org/) (JavaScript)
 - **Web Framework**: Express.js
 - **Database**: PostgreSQL / MongoDB (configurable via environment variables)
-- **Authentication**: JSON Web Tokens (JWT) & bcrypt
+- **Authentication**: JSON Web Tokens (JWT) & bcrypt / scrypt session cookies
 - **Real-Time Messaging**: Socket.io / WebSockets (optional)
+- **Outbound Mailing (`Out Services`)**: SMTP / transactional email provider adapter (`nodemailer` / external mail API)
 - **Containerization**: [Docker](https://www.docker.com/) & Docker Compose
 
 ---
 
 ## 📂 MVC Architecture & Project Structure
 
-The application is structured following the **MVC (Model-View-Controller)** architectural pattern, enriched with service and middleware layers to separate concerns, improve maintainability, and ensure scalable code organization.
+The application is structured following a **layered MVC (Model-View-Controller)** architectural pattern, enriched with dedicated **Service**, **Out Services**, and **Middleware** layers to separate internal business rules, external outbound integrations (such as mailing), and HTTP request/response handling.
 
 ### 🏛 MVC Architecture Overview
 
 | Layer | Directory | Responsibility / Role in App |
 | :--- | :--- | :--- |
-| **Model** | `src/models/` | Represents the data layer, schemas, database entities, and validation rules (e.g., User, Alumni, Post models). |
-| **View** | `src/views/` | The presentation layer containing client-facing templates and static HTML documents served to the user (e.g., landing page, about page). |
-| **Controller** | `src/controllers/` | Coordinates the flow between Models, Services, and Views. Receives client HTTP requests, invokes business logic, and returns formatted responses (JSON or rendered views). |
-| **Routes** | `src/routes/` | Maps HTTP methods and URL paths (endpoints) to their corresponding controller functions or views. |
+| **Model** | `models/` & `src/models/` | Represents the data layer, schemas, database entities, and validation rules (e.g., User, Announcement, JobPosting, Application models). |
+| **View** | `views/` & `src/views/` | The presentation layer containing client-facing templates and static HTML documents served to the user (e.g., landing page, about page, auth & admin views). |
+| **Controller** | `controllers/` & `src/controllers/` | Coordinates the flow between Models, Services, Out Services, and Views. Receives client HTTP requests, invokes business logic, and returns formatted responses (JSON or rendered views). |
+| **Routes** | `routes/` & `src/routes/` | Maps HTTP methods and URL paths (endpoints) to their corresponding controller functions or views. |
 
-#### Supporting Architectural Layers
-- **Services (`src/services/`)**: Encapsulates core business logic, third-party integrations, and complex data operations decoupled from HTTP controllers.
-- **Middlewares (`src/middlewares/`)**: Intercepts requests for authentication (JWT), role checking, request validation, and centralized error handling.
-- **Config (`src/config/`)**: Centralizes configuration settings such as database connections, environment variables, and third-party credentials.
+---
+
+### 🧱 Architectural Layers
+
+To keep responsibilities decoupled and maintainable, the codebase is organized into clear vertical and horizontal layers:
+
+| # | Layer | Directory | Responsibility & Dependency Rules |
+| :- | :--- | :--- | :--- |
+| 1 | **Presentation / View Layer** | `views/`, `src/views/`, `styles/`, `src/public/` | Renders HTML pages, UI forms, stylesheets, and client-side scripts. Contains no business or persistence logic. |
+| 2 | **Routing Layer** | `routes/`, `src/routes/` | Defines REST API (`/api/*`) and Web MVC routes, attaches route-level middlewares, and dispatches requests to Controllers. |
+| 3 | **Middleware Layer** | `middlewares/`, `src/middlewares/` | Intercepts requests/responses for cross-cutting concerns: terminal request logging (`logger.js`), session auth & RBAC (`auth.js`, `authNav.js`), and error handling (`guardian404.js`, `guardian5xx.js`). |
+| 4 | **Controller Layer** | `controllers/` | Parses HTTP params/body, performs request-level validation, delegates domain operations to Services/Models, and returns JSON or HTML views. |
+| 5 | **Service Layer** | `src/services/` | Encapsulates core **internal** business logic and domain workflows (e.g., `password.js` hashing/verification, multi-step orchestration) decoupled from Express HTTP objects. |
+| 6 | **Out Services Layer** | `src/out-services/` | Encapsulates **outbound external service integrations** — primarily **Mailing** (SMTP / transactional email providers). Isolates third-party transport details from internal Services and Controllers. |
+| 7 | **Model / Data Access Layer** | `models/`, `src/models/`, `database/` | Domain entities, DDD invariants, PostgreSQL queries, schema migrations (`database/migrations/`), factories, and seeders. |
+| 8 | **Config & Utility Layer** | `config/`, `src/utils/` | Centralizes environment variables, PostgreSQL pool (`config/db.js`), Swagger OpenAPI spec (`config/swagger.js`), and shared helpers. |
+
+#### Layer Dependency Direction
+```text
+Routes ──▶ Middlewares ──▶ Controllers ──▶ Services ──▶ Models / Database
+                                                │
+                                                └──▶ Out Services (Mailing / External APIs)
+```
+
+---
+
+### 📧 Out Services Layer (Mailing)
+
+**Out Services** (`src/out-services/`) represents the dedicated outbound integration boundary of the application, separating **external communication** from internal **Services** (`src/services/`). In this project, **Out Services is primarily used for Mailing**:
+
+- **Separation of Concerns**: Internal `services/` orchestrate domain logic (e.g., user registration, announcement publishing, job application submission), while `out-services/` handles outbound email delivery without polluting controllers or models with SMTP/SDK details.
+- **Provider Abstraction**: Wraps the underlying mail transport (e.g., Nodemailer SMTP, SendGrid, Resend, or AWS SES) behind a single internal interface (e.g., `mailService.js`) so providers can be switched via configuration.
+- **Template & Payload Formatting**: Builds consistent subject lines, HTML/plain-text email bodies, and sender metadata for platform notifications.
+- **Primary Mailing Flows**:
+  - Account onboarding & verification emails on registration.
+  - Password reset & security notification emails.
+  - Announcement broadcast emails for important alumni/student updates.
+  - Job posting & application status notification emails.
+
+#### Supporting Architectural Layers (Summary)
+- **Services (`src/services/`)**: Encapsulates internal business logic and domain operations decoupled from HTTP controllers.
+- **Out Services (`src/out-services/`)**: Encapsulates outbound external integrations, specifically **mailing** (SMTP / transactional email dispatch).
+- **Middlewares (`middlewares/`, `src/middlewares/`)**: Intercepts requests for authentication/RBAC, navigation state, logging, and 404/5xx error guardianship.
+- **Config (`config/`)**: Centralizes database connections, environment variables, Swagger docs, and mail transport settings.
 - **Utils (`src/utils/`)**: Reusable helper functions, formatters, and utility modules across the codebase.
 
 ---
@@ -101,34 +145,47 @@ The application is structured following the **MVC (Model-View-Controller)** arch
  ┌────────────┐
  │   Client   │ (Browser / Mobile / Postman)
  └──────┬─────┘
-        │ HTTP Request (e.g. GET /about, GET /sum/5/10)
+        │ HTTP Request (e.g. POST /auth/register, POST /api/announcements)
         ▼
  ┌──────────────┐
- │  src/app.js  │ Express Entrypoint & Global Middlewares (CORS, JSON Parser)
+ │    app.js    │ Express Entrypoint & Global Middlewares (Logger, CORS, Auth, Body Parser)
  └──────┬───────┘
         │ Dispatches to matching route
         ▼
  ┌──────────────┐
- │  src/routes/ │ Route Definitions (e.g., routes/about.js, routes/sum.js)
+ │   routes/    │ Routing Layer (API & Web MVC endpoint definitions)
  └──────┬───────┘
-        │ Passes to Middlewares (Auth, Validation) & Controllers
+        │ Passes through Middlewares (Auth, RBAC, Validation)
         ▼
- ┌──────────────────┐
- │ src/controllers/ │ Request Handler & Orchestration
- └──────┬───────────┘
+ ┌──────────────┐
+ │ controllers/ │ Controller Layer (Request Handling & Orchestration)
+ └──────┬───────┘
         ├──────────────────────────┬──────────────────────────┐
         ▼                          ▼                          ▼
  ┌──────────────┐           ┌──────────────┐           ┌──────────────┐
- │src/services/ │           │ src/models/  │           │  src/views/  │
- │Business Logic│           │Data & Schemas│           │  HTML Views  │
+ │src/services/ │           │   models/    │           │    views/    │
+ │Service Layer │           │ Model / Data │           │  View Layer  │
  └──────┬───────┘           └──────┬───────┘           └──────┬───────┘
         │                          │                          │
-        └──────────────────────────┼──────────────────────────┘
-                                   │ Response (HTML / JSON)
-                                   ▼
-                            ┌────────────┐
-                            │   Client   │
-                            └────────────┘
+        │ Dispatches outbound notifications                   │
+        ▼                          │                          │
+ ┌──────────────────┐              │                          │
+ │src/out-services/ │              │                          │
+ │ Out Services     │              │                          │
+ │ (Mailing / SMTP) │              │                          │
+ └──────┬───────────┘              │                          │
+        │                          │                          │
+        ▼                          │                          │
+ ┌──────────────────┐              │                          │
+ │  Mail Provider   │              │                          │
+ │ (SMTP / API)     │              │                          │
+ └──────────────────┘              │                          │
+        ┌──────────────────────────┴──────────────────────────┘
+        │ Response (HTML / JSON)
+        ▼
+ ┌────────────┐
+ │   Client   │
+ └────────────┘
 ```
 
 ---
@@ -168,7 +225,11 @@ alumni-main/
 │   │   ├── apiUser.js         # RESTful API routes mounted at /api/users
 │   │   ├── sum.js             # Route performing arithmetic summation (/sum/:number1/:number2)
 │   │   └── user.js            # Traditional MVC web routes mounted at /users
-│   ├── services/              # [Service Layer] Business logic & database operations
+│   ├── services/              # [Service Layer] Internal business logic & domain workflows (e.g. password.js)
+│   ├── out-services/          # [Out Services Layer] Outbound external integrations (Mailing / SMTP / Email APIs)
+│   │   ├── mailService.js     # Central mailing facade (welcome, reset, announcement & job notifications)
+│   │   ├── providers/         # Mail transport adapters (SMTP / Nodemailer, SendGrid, Resend, etc.)
+│   │   └── templates/         # Reusable HTML & plain-text email templates
 │   ├── utils/                 # [Utilities] Helper functions, logging, and common tools
 │   └── views/                 # [View Layer] Front-end presentation templates and HTML files
 │       ├── 404.html           # Generic 404 Not Found error page
@@ -226,7 +287,9 @@ alumni-main/
 | **File** | [`src/routes/user.js`](file:///Users/sefeturan/Downloads/alumni-main/src/routes/user.js) | **Routing / Web** | Routes HTTP requests to `UserController` (mounted at `/users`). |
 | **File** | [`src/routes/about.js`](file:///Users/sefeturan/Downloads/alumni-main/src/routes/about.js) | **Routing / View** | Delivers the `about.html` view upon receiving `GET /about`. |
 | **File** | [`src/routes/sum.js`](file:///Users/sefeturan/Downloads/alumni-main/src/routes/sum.js) | **Routing / Logic**| Handles path parameters at `GET /sum/:number1/:number2` and returns the calculation result. |
-| **Directory** | `src/services/` | **Service** | Manages application business rules, external API integrations, and database operations. |
+| **Directory** | `src/services/` | **Service** | Manages internal application business rules, password hashing (`password.js`), and domain workflows. |
+| **Directory** | `src/out-services/` | **Out Services (Mailing)** | Outbound external service layer dedicated to email delivery, mail provider adapters, and notification templates. |
+| **File** | `src/out-services/mailService.js` | **Out Services / Mailing** | Mailing adapter interface for sending transactional emails (welcome, password reset, announcements, job alerts). |
 | **Directory** | `src/utils/` | **Utility** | Shared helper functions (formatters, response helpers, math utilities). |
 | **File** | [`ddd.md`](file:///Users/sefeturan/Downloads/alumni-main/ddd.md) | **Architecture** | Domain-Driven Design definitions, Aggregates, and JobPosting business rules. |
 | **File** | [`.env.example`](file:///Users/sefeturan/Downloads/alumni-main/.env.example) | **Config** | Environment variable blueprint specifying `PORT`, `DATABASE_URL`, `JWT_SECRET`, etc. |
@@ -278,6 +341,15 @@ JWT_EXPIRES_IN=7d
 
 # CORS Configuration
 CORS_ORIGIN=http://localhost:3000
+
+# Out Services — Mailing Configuration (SMTP / Email Provider)
+MAIL_PROVIDER=smtp
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your_smtp_username
+SMTP_PASS=your_smtp_password
+MAIL_FROM="Alumni Network <no-reply@alumni.example.com>"
 ```
 
 ---
@@ -465,6 +537,33 @@ Tanımlanmamış veya eşleşmeyen tüm uç noktaları yakalayarak istemci tür�
 Uygulama genelinde fırlatılan yakalanmamış hataları ve 500 seviyesindeki istisnaları güvenle ele alır:
 - **Hata Günlüğü (`logs/error.log`):** Oluşan tüm hata detayları, zaman damgası, istek yolu ve yığın izi (stack trace) ile birlikte otomatik olarak `logs/error.log` dosyasına yazılır.
 - **Güvenli Yanıt:** Hassas sunucu detaylarını gizleyerek istemciye açıklayıcı ve güvenli bir JSON veya HTML hata yanıtı döner.
+
+---
+
+## 📧 Out Services & Mailing Architecture
+
+Sistem mimarisinde **Out Services (`src/out-services/`)** katmanı, uygulamanın dış dünyayla kurduğu giden (outbound) servis iletişimini iç iş mantığından (`src/services/`) tamamen ayırmak için tasarlanmıştır. Bu projede **Out Services katmanı doğrudan Mailing (e-posta gönderimi)** amacıyla kullanılmaktadır.
+
+### 🎯 Neden Ayrı Bir `Out Services` Katmanı?
+- **Sorumlulukların Ayrılması (Separation of Concerns):** Controller veya iç `services/` katmanı SMTP ayarlarını, e-posta HTML şablonlarını ya da harici mail API detaylarını bilmez; yalnızca `mailService` sözleşmesini çağırır.
+- **Sağlayıcı Bağımsızlığı (Provider Abstraction):** SMTP (`nodemailer`), SendGrid, Resend veya AWS SES gibi e-posta sağlayıcıları, iş kurallarına dokunulmadan `src/out-services/providers/` altından kolayca değiştirilebilir.
+- **Hata İzolasyonu:** E-posta gönderiminde yaşanabilecek geçici ağ veya SMTP hataları merkezi olarak yakalanıp loglanır; kritik kayıt/ilan akışlarının gereksiz yere çökmesi engellenir.
+
+### ✉️ Mailing Kullanım Senaryoları
+| Senaryo | Tetikleyen Katman / Akış | Out Services (`mailService`) Görevi |
+| :--- | :--- | :--- |
+| **Hoş Geldin & Hesap Doğrulama** | `POST /auth/register` | Yeni kayıt olan öğrenci/mezun kullanıcıya hoş geldin ve doğrulama e-postası gönderir. |
+| **Şifre Sıfırlama & Güvenlik** | Auth Service | Şifre yenileme bağlantısı veya güvenlik uyarı e-postasını iletir. |
+| **Duyuru Bildirimleri** | `AnnouncementController` / `ApiAnnouncementController` | Yeni veya kritik öncelikli duyurular yayınlandığında ilgili kullanıcılara toplu/hedefli bildirim maili yollar. |
+| **İş İlanı & Başvuru Bildirimleri** | `ApiJobPostingController` / `ApiApplicationController` | Adaya başvuru alındı onayı, ilan sahibine ise yeni başvuru bilgilendirmesi gönderir. |
+| **Yönetici & Rol Güncellemeleri** | `POST /admin/users/:id/role` | Kullanıcının rolü güncellendiğinde bilgilendirme e-postası gönderir. |
+
+### 🔁 Mailing Akış Mimarisi
+```text
+Controller / Service ──▶ src/out-services/mailService.js ──▶ Provider Adapter (SMTP / Email API) ──▶ Alıcı Gelen Kutusu
+                                      │
+                                      └──▶ src/out-services/templates/ (HTML & Plain-Text Şablonlar)
+```
 
 ---
 

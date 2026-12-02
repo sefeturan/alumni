@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const mailService = require('../src/out-services/mailService');
 
 /**
  * ApiUserController
@@ -86,10 +87,27 @@ class ApiUserController {
         bio
       });
 
+      let mailStatus = { sent: false };
+      try {
+        mailStatus = await mailService.sendWelcomeMail({
+          to: newUser.email,
+          email: newUser.email,
+          name: newUser.name,
+          role: newUser.role,
+          department: newUser.department,
+          graduationYear: newUser.graduationYear,
+          source: 'API / Ana Sayfa Kayıt (POST /api/users)'
+        });
+      } catch (mailErr) {
+        console.warn('ApiUserController welcome email failed:', mailErr.message);
+        mailStatus = { sent: false, error: mailErr.message };
+      }
+
       return res.status(201).json({
         success: true,
         message: 'User created successfully.',
-        data: newUser.toJSON ? newUser.toJSON() : newUser
+        data: newUser.toJSON ? newUser.toJSON() : newUser,
+        mail: mailStatus
       });
     } catch (error) {
       const status = error.message.includes('already exists') ? 409 : 400;
