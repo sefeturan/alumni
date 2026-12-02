@@ -1,5 +1,6 @@
-const DEFAULT_OLLAMA_URL = 'http://127.0.0.1:11434';
-const DEFAULT_MODEL = 'qwen2.5:1.5b';
+const DEFAULT_LOCAL_OLLAMA_URL = 'http://127.0.0.1:11434';
+const DEFAULT_CLOUD_OLLAMA_URL = 'https://ollama.com';
+const DEFAULT_MODEL = 'gemma4:31b';
 const MAX_MESSAGES = 12;
 const MAX_MESSAGE_LENGTH = 2000;
 
@@ -12,7 +13,10 @@ const SYSTEM_PROMPT = [
 ].join(' ');
 
 function getOllamaUrl() {
-  const url = new URL(process.env.OLLAMA_BASE_URL || DEFAULT_OLLAMA_URL);
+  const defaultUrl = process.env.OLLAMA_API_KEY
+    ? DEFAULT_CLOUD_OLLAMA_URL
+    : DEFAULT_LOCAL_OLLAMA_URL;
+  const url = new URL(process.env.OLLAMA_BASE_URL || defaultUrl);
   if (!['http:', 'https:'].includes(url.protocol)) {
     throw new Error('OLLAMA_BASE_URL must use HTTP or HTTPS.');
   }
@@ -45,7 +49,12 @@ async function chat(messages) {
   try {
     const response = await fetch(`${getOllamaUrl()}/api/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env.OLLAMA_API_KEY
+          ? { Authorization: `Bearer ${process.env.OLLAMA_API_KEY}` }
+          : {})
+      },
       body: JSON.stringify({
         model,
         stream: false,
@@ -58,7 +67,10 @@ async function chat(messages) {
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(payload.error || 'Ollama could not complete the request.');
-      error.code = response.status === 404 ? 'MODEL_NOT_FOUND' : 'OLLAMA_ERROR';
+      if (response.status === 404) error.code = 'MODEL_NOT_FOUND';
+      else if ([401, 403].includes(response.status)) error.code = 'OLLAMA_AUTH_FAILED';
+      else if (response.status === 429) error.code = 'OLLAMA_LIMIT';
+      else error.code = 'OLLAMA_ERROR';
       throw error;
     }
 

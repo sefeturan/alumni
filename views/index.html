@@ -757,7 +757,7 @@
     </button>
     <div class="ai-chat-panel" id="aiChatPanel" hidden>
       <div class="ai-chat-header">
-        <div><strong>Alumni Asistanı</strong><span id="aiChatStatus">Yerel yapay zeka</span></div>
+        <div><strong>Alumni Asistanı</strong><span id="aiChatStatus">Ollama AI</span></div>
         <button class="ai-chat-close" id="aiChatClose" type="button" aria-label="Sohbeti kapat">×</button>
       </div>
       <div class="ai-chat-messages" id="aiChatMessages" aria-live="polite" aria-label="Sohbet mesajları">
@@ -768,7 +768,7 @@
         <textarea id="aiChatInput" rows="2" maxlength="2000" placeholder="Bir şey sorun..." required></textarea>
         <button id="aiChatSend" type="submit" aria-label="Mesajı gönder">Gönder</button>
       </form>
-      <p class="ai-chat-note"><a href="/login">Giriş yap</a> · Yanıtlar bu sunucudaki yerel modelden gelir.</p>
+      <p class="ai-chat-note"><a href="/login">Giriş yap</a> · Yanıtlar Ollama AI üzerinden gelir.</p>
     </div>
   </section>
 
@@ -1101,7 +1101,7 @@
           if (!response.ok) throw new Error(result.message || 'Yanıt alınamadı.');
           pending.textContent = result.reply;
           history.push({ role: 'assistant', content: result.reply });
-          status.textContent = `Yerel model: ${result.model}`;
+          status.textContent = `Ollama AI · ${result.model}`;
         } catch (error) {
           pending.textContent = error.message;
           pending.classList.add('ai-chat-error');

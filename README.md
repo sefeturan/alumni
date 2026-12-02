@@ -352,27 +352,23 @@ SMTP_PASS=your_smtp_password
 MAIL_FROM="Alumni Network <no-reply@alumni.example.com>"
 ```
 
-### Local AI Assistant (Ollama)
+### AI Assistant (Ollama Cloud or Local)
 
-The home page includes a Turkish alumni assistant backed by a local Ollama model. It does not need a paid API key. Only signed-in members can send chat messages. The Node.js app must be able to reach Ollama from the same host or network.
+The home page includes a Turkish alumni assistant. Only signed-in members can send messages. It uses Ollama Cloud when `OLLAMA_API_KEY` is configured; otherwise it can use a local Ollama installation.
 
-1. Install [Ollama](https://ollama.com/download) on the machine running the app.
-2. Download and start the suggested model:
-
-```bash
-ollama run qwen2.5:1.5b
-```
-
-3. Set these values in `.env` (they are also in `.env.example`):
+For Ollama Cloud, set these values in the ignored `.env` file or in the app host's private environment settings:
 
 ```env
-OLLAMA_BASE_URL=http://127.0.0.1:11434
-OLLAMA_MODEL=qwen2.5:1.5b
+OLLAMA_BASE_URL=https://ollama.com
+OLLAMA_MODEL=gemma4:31b
+OLLAMA_API_KEY=your_private_ollama_api_key
 ```
 
-4. Start or restart the Alumni Network app, sign in, and open **Mezun Asistanı** on the home page.
+Create a key in [Ollama API keys](https://ollama.com/settings/keys). The server sends it to `https://ollama.com/api/chat` as a Bearer token; the browser never receives the key. Keep it out of source control and frontend files. Ollama's Free plan includes starter credits and starter models; cloud requests can stop when free credits run out. Check your Ollama usage and billing settings before adding credits.
 
-The `qwen2.5:1.5b` model download is about 986 MB. To use another Ollama model, pull it first and set its exact name in `OLLAMA_MODEL`. The chat API is `POST /api/ai/chat`; it accepts a `messages` array with `user` and `assistant` roles. Ollama must be running whenever the assistant is used.
+To use a completely local model instead, remove `OLLAMA_API_KEY`, set `OLLAMA_BASE_URL=http://127.0.0.1:11434`, and set `OLLAMA_MODEL=qwen2.5:1.5b`. Install [Ollama](https://ollama.com/download), then run `ollama run qwen2.5:1.5b` on the app host. The model download is about 986 MB.
+
+After configuring either option, restart the Alumni Network app, sign in, and open **Mezun Asistanı** on the home page. The chat API is `POST /api/ai/chat`; it accepts a `messages` array with `user` and `assistant` roles.
 
 ---
 

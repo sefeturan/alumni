@@ -31,6 +31,20 @@ router.post('/chat', requireAuth, async (req, res) => {
         message: `“${process.env.OLLAMA_MODEL || localAi.DEFAULT_MODEL}” modeli bulunamadı. Ollama terminalinde modeli indirip yeniden deneyin.`
       });
     }
+    if (error.code === 'OLLAMA_AUTH_FAILED') {
+      return res.status(502).json({
+        success: false,
+        code: error.code,
+        message: 'Ollama API anahtarı geçersiz veya erişim izni yok. Sunucu ortam ayarlarını kontrol edin.'
+      });
+    }
+    if (error.code === 'OLLAMA_LIMIT') {
+      return res.status(429).json({
+        success: false,
+        code: error.code,
+        message: 'Ollama kullanım kotası dolmuş olabilir. Hesabındaki ücretsiz kullanım ve kredi durumunu kontrol et.'
+      });
+    }
     if (error.code === 'OLLAMA_TIMEOUT') {
       return res.status(504).json({ success: false, code: error.code, message: error.message });
     }
