@@ -1,0 +1,25 @@
+{
+  "name": "alumni-network",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Alumni Network backend and web application",
+  "main": "app.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "db:migrate": "node database/migrator.js",
+    "db:seed": "node database/seed.js",
+    "db:reset": "node database/migrator.js reset"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "nodemailer": "^6.9.16",
+    "pg": "^8.13.1",
+    "swagger-ui-express": "^5.0.1"
+  }
+}
